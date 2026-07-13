@@ -75,22 +75,28 @@ export const voiceService = {
     formData.append('language', language);
     if (voice) formData.append('voice', voice);
 
-    const res = await fetch(`${API_BASE_URL}${ENDPOINTS.VOICE.FAST_TTS}`, {
-      method: 'POST',
-      headers: { 'x-api-key': apiKey },
-      // No Content-Type — let fetch set multipart boundary automatically
-      body: formData,
-    });
-
-    if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
-
     // Response is raw audio/wav binary — write to cache file and return URI
-    const arrBuf = await res.arrayBuffer();
-    const bytes = new Uint8Array(arrBuf);
-    // Convert to base64 without FileReader (not available in RN)
+    const response = await apiClient.post(
+      ENDPOINTS.VOICE.FAST_TTS,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        responseType: 'arraybuffer',
+        authType: 'api-key',
+      }
+    );
+
+    const bytes = new Uint8Array(response.data);
+
+    // Chunk the binary conversion to avoid call-stack overflow on large audio files
+    const CHUNK = 8192;
     let binary = '';
-    bytes.forEach(b => binary += String.fromCharCode(b));
-    const base64data = global.btoa(binary);
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...(bytes.subarray(i, i + CHUNK) as any));
+    }
+    const base64data = global.btoa ? global.btoa(binary) : btoa(binary);
 
     const FileSystem = require('expo-file-system');
     const fileUri = FileSystem.cacheDirectory + `tts_fast_${Date.now()}.wav`;
@@ -129,5 +135,14 @@ export const voiceService = {
     }
 
     return await response.json();
+  },
+
+  getJobStatus: async (jobId: string, jobType?: 'tts' | 'stt'): Promise<any> => {
+    const qs = jobType ? `?type=${jobType}` : '';
+    const { data } = await apiClient.get<any>(
+      `/jobs/${jobId}${qs}`,
+      { authType: 'api-key' }
+    );
+    return data;
   },
 };

@@ -70,7 +70,7 @@ export const Composer: React.FC<ComposerProps> = ({ input, setInput, onSubmit, o
       // Web: voiceSTT(apiKey, file, language) → POST /api/voice/stt → { text, language, words[] }
       // Mobile equivalent: fastStt uses same /api/voice/stt endpoint
       const res = await voiceService.fastStt(
-        Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+        uri,
         'audio/m4a',
         'voice_input.m4a',
         null

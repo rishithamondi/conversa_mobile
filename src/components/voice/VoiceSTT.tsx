@@ -88,7 +88,7 @@ export const VoiceSTT: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       if (uri) {
         setReviewFile({
-          uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+          uri: uri,
           name: `recording_${Date.now()}.m4a`,
           type: 'audio/m4a'
         });
@@ -117,7 +117,7 @@ export const VoiceSTT: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const file = res.assets[0];
       
       setReviewFile({
-        uri: Platform.OS === 'ios' ? file.uri.replace('file://', '') : file.uri,
+        uri: file.uri,
         name: file.name,
         type: file.mimeType || 'audio/wav'
       });

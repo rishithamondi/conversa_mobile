@@ -149,7 +149,7 @@ export default function TranslateScreen() {
 
         if (uri) {
           const res = await voiceService.fastStt(
-            Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+            uri,
             'audio/m4a',
             'voice.m4a',
             sourceLang === 'auto' ? null : sourceLang

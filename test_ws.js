@@ -1,6 +1,6 @@
 const WebSocket = require('ws');
 
-const url = 'wss://aiservices.dexaitech.com/ws/translate?api_key=4b486b72-0ca0-410c-bcc7-9c944eb33dc0';
+const url = 'ws://aiservices.dexaitech.com:8001/ws/voice-translate?api_key=4b486b72-0ca0-410c-bcc7-9c944eb33dc0';
 
 console.log('Connecting to', url);
 

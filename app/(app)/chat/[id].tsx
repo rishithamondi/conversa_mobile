@@ -66,19 +66,40 @@ export default function ActiveChatScreen() {
 
     const userMsgContent = input.trim();
     setInput('');
-    
-    // Save user message immediately if not a new chat
+
+    const convId = isNewChat ? null : (activeConversation?.id ?? null);
+
+    // Save user message immediately for existing conversations
     if (!isNewChat && activeConversation) {
       try {
         await chatService.addMessage(activeConversation.id, 'user', userMsgContent);
       } catch (err) {
-        console.error("Failed to save user message", err);
+        console.error('Failed to save user message', err);
       }
     }
 
     try {
-      const abortFn = await sendMessage(userMsgContent);
+      // Pass conversationId so useChatStore.finalizeStream can auto-persist the assistant reply
+      const abortFn = await sendMessage(userMsgContent, convId);
       abortControllerRef.current = { abort: abortFn };
+
+      // For new chats, we must create the conversation after streaming finishes.
+      // Poll once after a short delay to check if streaming has ended.
+      if (isNewChat) {
+        // Use a delayed check: wait for finalizeStream to have committed the last message
+        const waitAndSave = () => {
+          setTimeout(async () => {
+            const state = useChatStore.getState();
+            if (state.isStreaming) {
+              // Still streaming — check again
+              waitAndSave();
+              return;
+            }
+            await finishAndSave(userMsgContent);
+          }, 250);
+        };
+        waitAndSave();
+      }
     } catch (err: any) {
       console.error(err);
       finalizeStream();
@@ -86,34 +107,30 @@ export default function ActiveChatScreen() {
   };
 
   const finishAndSave = async (userMsgContent: string) => {
-    // The stream is already finalized by the callback in useChatStore
-    
-    // Wait briefly for the state to settle before reading messages
-    setTimeout(async () => {
-      const state = useChatStore.getState();
-      const assistantReply = state.messages[state.messages.length - 1]?.content || '';
+    const state = useChatStore.getState();
+    const assistantReply = state.messages[state.messages.length - 1]?.content || '';
 
-      if (assistantReply) {
-        if (!isNewChat && activeConversation) {
-          await chatService.addMessage(activeConversation.id, 'assistant', assistantReply);
-        } else {
-          // New conversation
-          const title = userMsgContent.substring(0, 30) + (userMsgContent.length > 30 ? '...' : '');
-          const newMessages: ChatMessage[] = [
-            { role: 'user', content: userMsgContent },
-            { role: 'assistant', content: assistantReply }
-          ];
-          try {
-            const conv = await chatService.createConversation(title, 'chat', newMessages);
-            if (conv && conv.id) {
-              router.replace(`/(app)/chat/${conv.id}`);
-            }
-          } catch (err) {
-            console.error("Failed to create conversation", err);
+    if (assistantReply && state.messages[state.messages.length - 1]?.role === 'assistant') {
+      if (!isNewChat && activeConversation) {
+        // For existing convs, assistant message is already persisted in finalizeStream
+        // Nothing to do here
+      } else {
+        // New conversation — create it with both messages
+        const title = userMsgContent.substring(0, 30) + (userMsgContent.length > 30 ? '...' : '');
+        const newMessages: ChatMessage[] = [
+          { role: 'user', content: userMsgContent },
+          { role: 'assistant', content: assistantReply }
+        ];
+        try {
+          const conv = await chatService.createConversation(title, 'chat', newMessages);
+          if (conv && conv.id) {
+            router.replace(`/(app)/chat/${conv.id}`);
           }
+        } catch (err) {
+          console.error('Failed to create conversation', err);
         }
       }
-    }, 100);
+    }
   };
 
   const handleStop = () => {

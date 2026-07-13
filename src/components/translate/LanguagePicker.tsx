@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: SPACING.s,
     fontWeight: '600',
-    fontSize: TYPOGRAPHY.sizes.sm,
+    fontSize: TYPOGRAPHY.sizes.s,
   },
   modalOverlay: {
     flex: 1,
