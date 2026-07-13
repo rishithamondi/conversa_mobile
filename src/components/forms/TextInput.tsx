@@ -70,7 +70,7 @@ export const TextInput: React.FC<TextInputProps> = ({
           }}
           multiline={multiline}
           accessibilityLabel={label || props.placeholder || 'Text input'}
-          accessibilityInvalid={!!error}
+          aria-invalid={!!error}
           accessibilityState={{ disabled }}
           {...props}
         />

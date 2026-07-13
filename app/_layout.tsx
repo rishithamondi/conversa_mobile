@@ -19,13 +19,14 @@ export default function RootLayout() {
     if (isRestoring) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const isRoot = !segments[0];
     
     if (!user && !inAuthGroup) {
       // User is logged out but trying to access the app
       router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
-      // User is logged in but trying to access auth screens
-      router.replace('/(app)/');
+    } else if (user && (inAuthGroup || isRoot)) {
+      // User is logged in but trying to access auth screens or the root
+      router.replace('/(app)');
     }
   }, [user, isRestoring, segments]);
 

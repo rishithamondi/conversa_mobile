@@ -20,8 +20,11 @@ interface ChatState {
   createConversation: (title: string, mode: string) => Promise<ConversationDetail>;
   deleteConversation: (id: number) => Promise<void>;
   
+  // Active conversation ID stashed so finalizeStream can persist to backend
+  activeConversationId: number | null;
+
   // Messaging Action
-  sendMessage: (text: string) => Promise<(() => void)>;
+  sendMessage: (text: string, conversationId?: number | null) => Promise<(() => void)>;
   
   // Streaming Coordination
   abortStream: (() => void) | null;
@@ -35,6 +38,7 @@ interface ChatState {
 export const useChatStore = create<ChatState>((set, get) => ({
   conversations: [],
   activeConversation: null,
+  activeConversationId: null,
   messages: [],
   isStreaming: false,
   streamingContent: '',
@@ -98,10 +102,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  sendMessage: async (text) => {
+  sendMessage: async (text, conversationId = null) => {
     const { messages } = get();
 
-    set({ error: null, isStreaming: true, streamingContent: '' });
+    // Stash conversationId so finalizeStream can persist the assistant reply
+    set({ error: null, isStreaming: true, streamingContent: '', activeConversationId: conversationId });
 
     // Optimistically insert the user's message into the local UI list immediately
     const tempUserMsg: ChatMessage = { role: 'user', content: text };
@@ -137,7 +142,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   finalizeStream: () => {
-    const { streamingContent, messages } = get();
+    const { streamingContent, messages, activeConversationId } = get();
     if (!streamingContent) {
       set({ isStreaming: false });
       return;
@@ -152,13 +157,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
       streamingContent: '',
       abortStream: null
     });
+
+    // Persist assistant reply to backend (fire-and-forget)
+    if (activeConversationId) {
+      chatService.addMessage(activeConversationId, 'assistant', finalMsg.content)
+        .catch((err) => console.warn('[useChatStore] Failed to persist assistant message:', err));
+    }
   },
 
   clearError: () => set({ error: null }),
   
   reset: () => set({ 
     conversations: [], 
-    activeConversation: null, 
+    activeConversation: null,
+    activeConversationId: null,
     messages: [], 
     streamingContent: '', 
     isStreaming: false,

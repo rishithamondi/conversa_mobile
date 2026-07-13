@@ -100,7 +100,7 @@ export const useTranslateStore = create<TranslateState>((set, get) => ({
         }
       },
       onError: (err) => {
-        set({ error: err });
+        set({ error: err, connectionStatus: 'disconnected' });
       },
     });
   },

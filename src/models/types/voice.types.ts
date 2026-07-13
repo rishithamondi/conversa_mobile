@@ -12,4 +12,8 @@ export interface AudioResponse {
   detail?: string;    // Transcript text for STT
   processing_time?: number;
   current_time?: string;
+  status?: string;
+  job_id?: string;
+  error?: string;
+  queue_position?: number;
 }

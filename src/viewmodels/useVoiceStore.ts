@@ -64,7 +64,24 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
     set({ ttsRequestState: 'loading', error: null, ttsResult: null });
     try {
       const { selectedVoice } = get();
-      const result = await voiceService.textToSpeech(text, selectedVoice);
+      let result = await voiceService.textToSpeech(text, selectedVoice);
+
+      if (result && result.status === 'queued' && result.job_id) {
+        const deadline = Date.now() + 180000; // 3 minutes timeout
+        let pollDelay = 500;
+        while (result.status === 'queued' || result.status === 'processing') {
+          if (Date.now() > deadline) {
+            throw new Error('TTS job timed out after 3 minutes. Please try again.');
+          }
+          await new Promise(resolve => setTimeout(resolve, pollDelay));
+          pollDelay = Math.min(pollDelay * 1.5, 1500);
+          result = await voiceService.getJobStatus(result.job_id!, 'tts');
+          if (result.status === 'failed') {
+            throw new Error(result.error || 'Async TTS synthesis failed on worker.');
+          }
+        }
+      }
+
       set({ ttsResult: result, ttsRequestState: 'success' });
     } catch (e: any) {
       set({ error: e.message, ttsRequestState: 'error' });
@@ -72,18 +89,28 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   },
 
   runStt: async (fileUri, mimeType, filename, language = 'auto') => {
-    // Transition to uploading before firing the fetch request
     set({ recordingState: 'uploading', error: null, sttTranscript: null });
     
     try {
-      // In a strict HTTP request, upload & transcription happen sequentially in the same POST call
-      // We assume it shifts to transcribing immediately.
       set({ recordingState: 'transcribing' });
+      let result = await voiceService.speechToText(fileUri, mimeType, filename, language);
       
-      const result = await voiceService.speechToText(fileUri, mimeType, filename, language);
-      
-      // Web: const transcript = result?.detail ?? result?.transcript ?? result?.text
-      // /speech-to-text returns { detail } as the transcript field.
+      if (result && result.status === 'queued' && result.job_id) {
+        const deadline = Date.now() + 180000; // 3 minutes timeout
+        let pollDelay = 500;
+        while (result.status === 'queued' || result.status === 'processing') {
+          if (Date.now() > deadline) {
+            throw new Error('STT job timed out after 3 minutes. Please try again.');
+          }
+          await new Promise(resolve => setTimeout(resolve, pollDelay));
+          pollDelay = Math.min(pollDelay * 1.5, 1500);
+          result = await voiceService.getJobStatus(result.job_id!, 'stt');
+          if (result.status === 'failed') {
+            throw new Error(result.error || 'Async STT transcription failed on worker.');
+          }
+        }
+      }
+
       const transcript = result?.detail ?? (result as any)?.transcript ?? (result as any)?.text ?? '';
       
       set({ 
